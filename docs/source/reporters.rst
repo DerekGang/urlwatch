@@ -183,9 +183,10 @@ file.
 
 You can then click on the link of your bot, which will send the message
 ``/start``. At this point, you can use the command
-``urlwatch --telegram-chats`` to list the private chats the bot is
-involved with. This is the chat ID that you need to put into the config
-file as ``chat_id``. You may add multiple chat IDs as a YAML list:
+``urlwatch --telegram-chats`` to list the chats (private chats, groups and
+channels) the bot is involved with. This is the chat ID that you need to put
+into the config file as ``chat_id``. You may add multiple chat IDs as a YAML
+list:
 
 .. code:: yaml
 

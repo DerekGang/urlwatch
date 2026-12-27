@@ -13,6 +13,7 @@ The format mostly follows [Keep a Changelog](http://keepachangelog.com/en/1.0.0/
 ### Fixed
 
 - Stop installing tests as the `urlwatch.tests` package (#879 by Louis Sautier)
+- `--telegram-chats` no longer crashes on non-message updates and now lists group and channel chats; a single negative numeric chat ID works in the config (#885, by Derek)
 
 ## [2.30] -- 2026-12-16
 
