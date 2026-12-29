@@ -311,24 +311,9 @@ class UrlwatchCommand:
 
             chats = {}
             for chat_info in requests.get('https://api.telegram.org/bot{}/getUpdates'.format(bot_token)).json()['result']:
-                chat = None
-                for value in chat_info.values():
-                    if not isinstance(value, dict):
-                        continue
-                    if 'chat' in value:
-                        chat = value['chat']
-                        break
-                    if isinstance(value.get('message'), dict) and 'chat' in value['message']:
-                        chat = value['message']['chat']
-                        break
-                if chat is None:
-                    continue
-
-                if chat.get('type') == 'private':
-                    name = ' '.join(filter(None, (chat.get('first_name'), chat.get('last_name'))))
-                else:
-                    name = chat.get('title', '')
-                chats[str(chat['id'])] = name
+                chat = chat_info.get('message', {}).get('chat')
+                if chat is not None and chat['type'] == 'private':
+                    chats[str(chat['id'])] = ' '.join((chat['first_name'], chat['last_name'])) if 'last_name' in chat else chat['first_name']
 
             if not chats:
                 print('No chats found. Say hello to your bot at https://t.me/{}'.format(info['result']['username']))

@@ -657,8 +657,7 @@ class TelegramReporter(TextReporter):
 
         bot_token = self.config['bot_token']
         chat_ids = self.config['chat_id']
-        if not isinstance(chat_ids, list):
-            chat_ids = [chat_ids]
+        chat_ids = [chat_ids] if isinstance(chat_ids, str) else chat_ids
 
         text = '\n'.join(super().submit())
 
