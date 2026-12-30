@@ -1,55 +1,44 @@
-import copy
-import types
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from urlwatch import storage
 from urlwatch.command import UrlwatchCommand
 
 
-class FakeResponse:
-    def __init__(self, payload):
-        self.payload = payload
+@pytest.mark.parametrize('updates,expected,unexpected,exit_code', [
+    # Normal case: channel_post skipped, private message included
+    ([
+        {'update_id': 1, 'channel_post': {'chat': {'id': -1001, 'type': 'channel', 'title': 'Chan'}}},
+        {'update_id': 2, 'message': {'chat': {'id': 123, 'type': 'private', 'first_name': 'Alice'}}},
+    ], ['123', 'Alice'], ['-1001', 'Chan'], 0),
+    # inline_query skipped, private message included
+    ([
+        {'update_id': 1, 'inline_query': {'id': 'abc', 'query': 'test'}},
+        {'update_id': 2, 'message': {'chat': {'id': 456, 'type': 'private', 'first_name': 'Bob'}}},
+    ], ['456', 'Bob'], ['inline_query'], 0),
+    # No valid chats -> exit code 1
+    ([
+        {'update_id': 1, 'channel_post': {'chat': {'id': -1001, 'type': 'channel', 'title': 'Chan'}}},
+    ], ['No chats found'], ['-1001', 'Chan'], 1),
+    # Empty updates -> exit code 1
+    ([], ['No chats found'], [], 1),
+])
+def test_check_telegram_chats(updates, expected, unexpected, exit_code, capsys):
+    with patch('urlwatch.command.requests.get') as mock_get:
+        mock_get.side_effect = [
+            MagicMock(json=lambda: {'ok': True, 'result': {'username': 'bot'}}),
+            MagicMock(json=lambda: {'ok': True, 'result': updates}),
+        ]
+        config = {'report': {'telegram': {'bot_token': 'x', 'chat_id': []}}}
+        watcher = MagicMock(config_storage=MagicMock(config=config), urlwatch_config=MagicMock(telegram_chats=True))
 
-    def json(self):
-        return self.payload
+        command = UrlwatchCommand(watcher)
+        with pytest.raises(SystemExit) as exc:
+            command.check_telegram_chats()
 
-
-class FakeUrlwatcher:
-    def __init__(self, config):
-        self.config_storage = types.SimpleNamespace(config=config)
-        self.urlwatch_config = types.SimpleNamespace(telegram_chats=True)
-
-
-def make_config(**telegram_overrides):
-    config = copy.deepcopy(storage.DEFAULT_CONFIG)
-    config['report']['telegram'].update(telegram_overrides)
-    return config
-
-
-def fake_telegram_get(updates):
-    def get(url, *args, **kwargs):
-        if url.endswith('/getMe'):
-            return FakeResponse({'ok': True, 'result': {'username': 'urlwatch_test_bot'}})
-        return FakeResponse({'ok': True, 'result': updates})
-
-    return get
-
-
-def test_check_telegram_chats_skips_updates_without_message(monkeypatch, capsys):
-    updates = [
-        {'update_id': 1, 'channel_post': {'chat': {'id': -1001234567890, 'type': 'channel', 'title': 'Release Notes'}}},
-        {'update_id': 2, 'message': {'chat': {'id': 123456789, 'type': 'private', 'first_name': 'Alice', 'last_name': 'Smith'}}},
-        {'update_id': 3, 'inline_query': {'id': 'abc', 'query': 'test'}},
-    ]
-    monkeypatch.setattr('urlwatch.command.requests.get', fake_telegram_get(updates))
-
-    command = UrlwatchCommand(FakeUrlwatcher(make_config(bot_token='12345:TOKEN')))
-    with pytest.raises(SystemExit) as exc:
-        command.check_telegram_chats()
-
-    assert exc.value.code == 0
+    assert exc.value.code == exit_code
     out = capsys.readouterr().out
-    assert '123456789' in out
-    assert 'Alice Smith' in out
-    assert 'Release Notes' not in out
+    for s in expected:
+        assert s in out
+    for s in unexpected:
+        assert s not in out
